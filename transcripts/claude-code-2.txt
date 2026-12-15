@@ -1,0 +1,73 @@
+> <ide_selection>The user selected the lines 404 to 404 from c:\Users\Julian\Desktop\torusco-interview-stream\transcripts\claude-code.txt:
+  filter.test.t
+  
+  This may or may not be related to the current task.</ide_selection>
+
+> Add test/filter.test.ts as planned (covering null-then-valid-resend dropping both, structuredClone no-mutation across summarize/detectGaps/createStream, and non-finite NaN/±Infinity timestamps), then run npm test and npm start. Do not commit yet—I will split the commits from my terminal.
+
+● I'll look at the source, existing tests, and the plan in the transcript first.
+
+● Bash(Inspect sources, tests, and the plan)
+
+  ⎿  package.json
+  
+  data:
+  …
+
+● Bash(Check existing test style)
+
+  ⎿  import { test } from 'node:test';
+  import assert from 'node:assert/strict';
+  import { readFileSync } from 'node:fs';
+  …
+
+● Now writing the test file.
+
+● Write(c:\Users\Julian\Desktop\torusco-interview-stream\test\filter.test.ts)
+
+  ⎿  File created successfully at: c:\Users\Julian\Desktop\torusco-interview-stream\test\filter.test.ts (file state is current in your context — no need to Read it back)
+
+● One fix before running: in the non-finite ts test, gapMs 4_000 would flag both steps (5_500 and 4_500), so I'm changing it to 5_000.
+
+● Edit(c:\Users\Julian\Desktop\torusco-interview-stream\test\filter.test.ts)
+
+● Bash(Run tests and the CLI, then show git status)
+
+  ⎿  The file c:\Users\Julian\Desktop\torusco-interview-stream\test\filter.test.ts has been updated successfully. (file state is current in your context — no need to Read it back)
+
+  ⎿  > test
+  > node --test "test/**/*.test.ts"
+  
+  …
+
+● I added [test/filter.test.ts](test/filter.test.ts). `npm test` passes all 37 tests (5 new, 32 existing), and `npm start` runs cleanly on `data/sample.json`. Nothing is committed.
+  
+  **The new tests** check `summarize`, `detectGaps` and `createStream` together wherever they apply:
+  1. **Null then valid resend:** both copies of seq 2 are dropped. `detectGaps` with `gapMs: 1_500` confirms it: there is only a gap from 0 to 2_000 if the resend was dropped.
+  2. **NaN / ±Infinity values then valid resend:** both are dropped each time.
+  3. **No mutation:** the input mixes duplicates, invalid values, late readings, a reading exactly on the lateness boundary, and non-finite `ts` and values. After each of the three calls it is compared to a `structuredClone` snapshot. The test also checks that the array still holds the same objects in the same order.
+  4. **Non-finite `ts`:** readings with `ts` of `NaN`, `Infinity` or `-Infinity` are dropped and don't move the watermark. The test proves this with a later reading that is 4_500 behind the real watermark: it is accepted only if the bad timestamp didn't move the watermark.
+  5. **Stream after non-finite `ts`:** after bad timestamps, a valid reading still closes the earlier window at the right moment.
+  
+  I didn't check that each new test fails when the behavior it covers is broken. I only saw them pass against the current code.
+  
+  `npm start` printed 15 windows (3 devices × 5 minutes). `git status` shows only `test/filter.test.ts` and the existing untracked `transcripts/claude-code.txt`, so it's ready for you to split into commits.
+
+> commit with conventional message
+
+● Bash(Create branch and commit the new test file)
+
+  ⎿  Switched to a new branch 'test/filter-edge-cases'
+  warning: in the working copy of 'test/filter.test.ts', LF will be replaced by CRLF the next time Git touches it
+  5a0e7ab test: cover resend-after-invalid, input immutability and non-finite ts
+  …
+
+● I committed `test/filter.test.ts` as `5a0e7ab`, on a new branch `test/filter-edge-cases` rather than `main`:
+  
+  ```
+  test: cover resend-after-invalid, input immutability and non-finite ts
+  ```
+  
+  The commit body lists the three things the tests cover. `transcripts/claude-code.txt` is still untracked and not in the commit.
+  
+  Your earlier commits are directly on `main`. To keep this one there too, run `git switch main && git merge --ff-only test/filter-edge-cases`.
