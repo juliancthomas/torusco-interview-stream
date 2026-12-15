@@ -69,6 +69,18 @@ test('NaN and ±Infinity values followed by a valid resend drop both', () => {
   assert.deepEqual(runStream(readings), expected);
 });
 
+test('a too-late first copy still blocks a later resend of the same seq', () => {
+  const readings = [
+    r('a', 10_000, 1, 1),
+    r('a', 1_000, 2, 2), // too late (9 000 behind 10 000), but seq 2 has now arrived
+    r('a', 9_000, 3, 2), // same seq, within lateness: still a duplicate
+    r('a', 11_000, 4, 3),
+  ];
+  const expected = [{ deviceId: 'a', windowStart: 0, count: 2, min: 1, max: 4, avg: 2.5 }];
+  assert.deepEqual(summarize(readings, config), expected);
+  assert.deepEqual(runStream(readings), expected);
+});
+
 test('summarize, detectGaps and createStream never mutate the input', () => {
   const readings: Reading[] = [
     r('b', 70_000, 30, 1),

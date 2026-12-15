@@ -20,14 +20,13 @@ export function admit(f: DeviceFilter, r: Reading, c: Config): boolean {
   // A non-finite ts could poison the watermark (NaN) or never be prunable; drop it.
   if (!Number.isFinite(r.ts)) return false;
 
-  // Too late. Not recorded: a resend has the same ts and the watermark only rises,
-  // so the resend would be too late as well.
-  if (r.ts < f.maxAcceptedTs - c.maxLatenessMs) return false;
-
-  // Duplicate (deviceId, seq). Recorded before the validity check so that an invalid
-  // first copy still blocks every later resend.
+  // Duplicate (deviceId, seq). Checked and recorded before the other rules, so a first
+  // copy that is dropped for any reason (late or invalid) still blocks every later resend.
   if (f.seen.has(r.seq)) return false;
   f.seen.set(r.seq, r.ts);
+
+  // Too late. Its seen entry has ts below the cutoff, so the next prune removes it.
+  if (r.ts < f.maxAcceptedTs - c.maxLatenessMs) return false;
 
   const v = r.value;
   if (typeof v !== 'number' || !Number.isFinite(v) || v < c.validRange.min || v > c.validRange.max) {
